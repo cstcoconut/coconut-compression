@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coconut Image Compressor V1</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --accent-color: #38bdf8;
+      --text-color: #f8fafc;
+      --text-dim: #94a3b8;
+      --border-color: #334155;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      background-color: var(--card-bg);
+      padding: 24px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+    }
+
+    h2 { margin-top: 0; color: var(--accent-color); }
+    h3 { margin: 16px 0 8px 0; font-size: 0.95rem; color: var(--text-color); }
+    .form-group { margin-bottom: 16px; }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text-dim);
+    }
+
+    input[type="password"], textarea, input[type="file"] {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background-color: #0f172a;
+      color: var(--text-color);
+      box-sizing: border-box;
+    }
+
+    textarea { resize: vertical; height: 75px; }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: var(--accent-color);
+      color: #0f172a;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled { background-color: var(--border-color); cursor: not-allowed; }
+
+    .pass-log {
+      background-color: #0f172a;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 16px;
+      font-family: monospace;
+      font-size: 0.82rem;
+      display: none;
+    }
+
+    .pass-step { margin-bottom: 6px; color: var(--text-dim); }
+    .pass-step span { color: #4ade80; font-weight: bold; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+      margin-bottom: 12px;
+    }
+
+    .metric-card {
+      background-color: #1e293b;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      text-align: center;
+    }
+
+    .metric-card span { font-size: 0.72rem; color: var(--text-dim); display: block; }
+    .metric-card strong { font-size: 0.95rem; color: var(--accent-color); }
+
+    .prob-bar-container { margin-bottom: 8px; }
+
+    .prob-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      margin-bottom: 2px;
+    }
+
+    .prob-track {
+      height: 8px;
+      background-color: #0f172a;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+
+    .prob-fill {
+      height: 100%;
+      background-color: var(--accent-color);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .prob-fill.winner { background-color: #4ade80; }
+
+    #preview-container {
+      margin-top: 16px;
+      display: none;
+      text-align: center;
+      background-color: #0f172a;
+      padding: 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+    }
+
+    #preview-image {
+      max-width: 100%;
+      max-height: 250px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+    }
+
+    .info-text {
+      font-size: 0.85rem;
+      color: var(--accent-color);
+      margin-top: 8px;
+      font-weight: 600;
+    }
+
+    #response-container {
+      margin-top: 24px;
+      padding: 16px;
+      border-radius: 6px;
+      background-color: #0f172a;
+      border: 1px solid var(--border-color);
+      min-height: 50px;
+      white-space: pre-wrap;
+    }
+
+    .error { color: #f87171; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Two-Stage Adaptive Pipeline Compressor</h2>
+    
+    <div class="form-group">
+      <label for="api-key">API Key</label>
+      <input type="password" id="api-key" placeholder="Enter your Gemini API Key">
+    </div>
+
+    <div class="form-group">
+      <label for="image-input">Upload Image</label>
+      <input type="file" id="image-input" accept="image/*">
+    </div>
+
+    <div id="preview-container">
+      <img id="preview-image" alt="Final Processed Output">
+      <div id="image-stats" class="info-text"></div>
+    </div>
+
+    <div id="pass-log" class="pass-log">
+      <div id="pass1-info" class="pass-step"></div>
+      
+      <h3>Classifier Stage</h3>
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <span>Edge Energy Score</span>
+          <strong id="metric-edges">0.0000</strong>
+        </div>
+        <div class="metric-card">
+          <span>Color Entropy</span>
+          <strong id="metric-entropy">0.0000</strong>
+        </div>
+        <div class="metric-card">
+          <span>Alignment Index</span>
+          <strong id="metric-alignment">0.0000</strong>
+        </div>
+      </div>
+
+      <div class="prob-bar-container">
+        <div class="prob-header">
+          <span>Text Heavy Image</span>
+          <span id="prob-text-val">0%</span>
+        </div>
+        <div class="prob-track"><div id="prob-text-fill" class="prob-fill"></div></div>
+      </div>
+
+      <div class="prob-bar-container">
+        <div class="prob-header">
+          <span>Simple Image / Graphic</span>
+          <span id="prob-simple-val">0%</span>
+        </div>
+        <div class="prob-track"><div id="prob-simple-fill" class="prob-fill"></div></div>
+      </div>
+
+      <div class="prob-bar-container">
+        <div class="prob-header">
+          <span>Photograph / Complex Image</span>
+          <span id="prob-photo-val">0%</span>
+        </div>
+        <div class="prob-track"><div id="prob-photo-fill" class="prob-fill"></div></div>
+      </div>
+
+      <div id="pass2-info" class="pass-step" style="margin-top: 12px;"></div>
+    </div>
+
+    <div class="form-group" style="margin-top: 16px;">
+      <label for="prompt">Prompt / Question</label>
+      <textarea id="prompt" placeholder="Describe this image or ask a question..."></textarea>
+    </div>
+
+    <button id="submit-btn" onclick="analyzeImage()">Compress & Analyze</button>
+
+    <div id="response-container">
+      <span style="color: var(--text-dim);">Response will appear here...</span>
+    </div>
+  </div>
+
+  <script>
+    const imageInput = document.getElementById('image-input');
+    const previewContainer = document.getElementById('preview-container');
+    const previewImage = document.getElementById('preview-image');
+    const imageStats = document.getElementById('image-stats');
+    const passLog = document.getElementById('pass-log');
+    
+    const pass1Info = document.getElementById('pass1-info');
+    const pass2Info = document.getElementById('pass2-info');
+
+    const metricEdges = document.getElementById('metric-edges');
+    const metricEntropy = document.getElementById('metric-entropy');
+    const metricAlignment = document.getElementById('metric-alignment');
+    
+    const probTextVal = document.getElementById('prob-text-val');
+    const probTextFill = document.getElementById('prob-text-fill');
+    const probSimpleVal = document.getElementById('prob-simple-val');
+    const probSimpleFill = document.getElementById('prob-simple-fill');
+    const probPhotoVal = document.getElementById('prob-photo-val');
+    const probPhotoFill = document.getElementById('prob-photo-fill');
+
+    let rawImage = null;
+    let originalFileSize = 0;
+    let processedBase64 = "";
+
+    imageInput.addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      originalFileSize = file.size;
+      const reader = new FileReader();
+
+      reader.onload = function(event) {
+        rawImage = new Image();
+        rawImage.onload = async function() {
+          passLog.style.display = 'block';
+          previewContainer.style.display = 'block';
+          await runTwoStagePipeline();
+        };
+        rawImage.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    async function runTwoStagePipeline() {
+      // -------------------------------------------------------------
+      // STAGE 1: Edge-Preserving Baseline Pass (Sub-50KB Safe Target)
+      // -------------------------------------------------------------
+      const scale1 = Math.min(1.0, 1000 / Math.max(rawImage.width, rawImage.height));
+      const w1 = Math.max(1, Math.floor(rawImage.width * scale1));
+      const h1 = Math.max(1, Math.floor(rawImage.height * scale1));
+
+      const canvas1 = document.createElement('canvas');
+      canvas1.width = w1;
+      canvas1.height = h1;
+      const ctx1 = canvas1.getContext('2d');
+      ctx1.imageSmoothingEnabled = true;
+      ctx1.imageSmoothingQuality = 'high';
+      ctx1.drawImage(rawImage, 0, 0, w1, h1);
+
+      // Binary search for high-fidelity edge retention floor
+      const refData1 = ctx1.getImageData(0, 0, w1, h1).data;
+      let pass1Url = "";
+      let minQ = 0.15, maxQ = 0.60;
+
+      for (let pass = 1; pass <= 4; pass++) {
+        let testQ = (minQ + maxQ) / 2;
+        let testUrl = canvas1.toDataURL('image/jpeg', testQ);
+        let tempImg = await loadImage(testUrl);
+
+        let evalCanvas = document.createElement('canvas');
+        evalCanvas.width = w1; evalCanvas.height = h1;
+        let evalCtx = evalCanvas.getContext('2d');
+        evalCtx.drawImage(tempImg, 0, 0, w1, h1);
+
+        let testData = evalCtx.getImageData(0, 0, w1, h1).data;
+        let edgeScore = computeEdgeRetentionScore(refData1, testData, w1, h1);
+
+        if (edgeScore >= 0.70) {
+          pass1Url = testUrl;
+          maxQ = testQ;
+        } else {
+          minQ = testQ;
+        }
+      }
+      if (!pass1Url) pass1Url = canvas1.toDataURL('image/jpeg', 0.25);
+
+      const pass1SizeKB = (atob(pass1Url.split(',')[1]).length / 1024).toFixed(1);
+      pass1Info.innerHTML = `[Pass 1 Baseline Compression] Resized: <span>${w1}x${h1}</span> ➔ Output Size: <span>${pass1SizeKB} KB</span>`;
+
+      // -------------------------------------------------------------
+      // CLASSIFIER STAGE: Statistical Analysis on Pass 1 Result
+      // -------------------------------------------------------------
+      const pass1Img = await loadImage(pass1Url);
+      const probs = calculateClassifierProbabilities(pass1Img);
+
+      // -------------------------------------------------------------
+      // STAGE 2: Conditional Compression Based on Classification
+      // -------------------------------------------------------------
+      let finalDataUrl = pass1Url;
+
+      if (probs.pText >= 40) {
+        // TEXT HEAVY: STOP! Do nothing to protect exact letter geometry
+        pass2Info.innerHTML = `[Pass 2 Action] <span>TEXT HEAVY DETECTED (${probs.pText}%)</span> ➔ <strong>PASS 2 BYPASSED (0 Distortion)</strong>`;
+      } else {
+        // NON-TEXT (Graphic / Photo): Apply aggressive secondary squeeze
+        const isPhoto = probs.pPhoto >= probs.pSimple;
+        const scale2 = isPhoto ? 0.50 : 0.65; // Downscale further
+        const q2 = isPhoto ? 0.12 : 0.18;      // Lower JPEG quality limit
+
+        const w2 = Math.max(1, Math.floor(w1 * scale2));
+        const h2 = Math.max(1, Math.floor(h1 * scale2));
+
+        const canvas2 = document.createElement('canvas');
+        canvas2.width = w2;
+        canvas2.height = h2;
+        const ctx2 = canvas2.getContext('2d');
+        ctx2.imageSmoothingEnabled = true;
+        ctx2.imageSmoothingQuality = 'high';
+        ctx2.drawImage(pass1Img, 0, 0, w2, h2);
+
+        finalDataUrl = canvas2.toDataURL('image/jpeg', q2);
+        
+        const finalKB = (atob(finalDataUrl.split(',')[1]).length / 1024).toFixed(1);
+        pass2Info.innerHTML = `[Pass 2 Action] <span>NON-TEXT (${isPhoto ? 'Photo' : 'Graphic'})</span> ➔ Compressed to <span>${w2}x${h2}</span> @ Quality ${Math.round(q2 * 100)}% (Final: <span>${finalKB} KB</span>)`;
+      }
+
+      previewImage.src = finalDataUrl;
+      processedBase64 = finalDataUrl.split(',')[1];
+
+      const origSizeKB = (originalFileSize / 1024).toFixed(1);
+      const finalSizeKB = (atob(processedBase64).length / 1024).toFixed(1);
+      const savings = (((originalFileSize - atob(processedBase64).length) / originalFileSize) * 100).toFixed(1);
+
+      imageStats.innerText = `Original: ${origSizeKB} KB ➔ Final Payload: ${finalSizeKB} KB (-${savings}% reduction)`;
+    }
+
+    function calculateClassifierProbabilities(img) {
+      const sampleCanvas = document.createElement('canvas');
+      const sampleCtx = sampleCanvas.getContext('2d');
+
+      const maxDim = 200;
+      let w = img.width, h = img.height;
+      if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; } 
+      else { w = Math.round((w * maxDim) / h); h = maxDim; }
+
+      sampleCanvas.width = w; sampleCanvas.height = h;
+      sampleCtx.drawImage(img, 0, 0, w, h);
+
+      const data = sampleCtx.getImageData(0, 0, w, h).data;
+      const totalPixels = w * h;
+
+      let gradients = new Float32Array(totalPixels);
+      let rowEdgeCounts = new Float32Array(h);
+      let colorBins = {};
+      let totalGradients = 0;
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let idx = (y * w + x);
+          let i = idx * 4;
+          let r = data[i], g = data[i + 1], b = data[i + 2];
+          let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+          let dx = 0, dy = 0;
+          if (x < w - 1) {
+            let lumX = 0.299 * data[i + 4] + 0.587 * data[i + 5] + 0.114 * data[i + 6];
+            dx = lum - lumX;
+          }
+          if (y < h - 1) {
+            let iY = ((y + 1) * w + x) * 4;
+            let lumY = 0.299 * data[iY] + 0.587 * data[iY + 1] + 0.114 * data[iY + 2];
+            dy = lum - lumY;
+          }
+
+          let grad = Math.sqrt(dx * dx + dy * dy);
+          gradients[idx] = grad;
+          totalGradients += grad;
+
+          let key = `${r >> 6},${g >> 6},${b >> 6}`;
+          colorBins[key] = (colorBins[key] || 0) + 1;
+        }
+      }
+
+      const meanGradient = totalGradients / totalPixels;
+      let significantEdges = 0;
+      let adaptiveThreshold = Math.max(18, meanGradient * 2.5);
+      
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let idx = (y * w + x);
+          if (gradients[idx] > adaptiveThreshold) {
+            significantEdges++;
+            rowEdgeCounts[y]++;
+          }
+        }
+      }
+
+      const edgeEnergyScore = significantEdges / totalPixels;
+
+      let entropy = 0;
+      for (let key in colorBins) {
+        let p = colorBins[key] / totalPixels;
+        entropy -= p * Math.log2(p);
+      }
+      const normalizedEntropy = entropy / 6.0;
+
+      let meanRowEdges = significantEdges / h;
+      let rowVarianceSum = 0;
+      for (let y = 0; y < h; y++) {
+        let diff = rowEdgeCounts[y] - meanRowEdges;
+        rowVarianceSum += diff * diff;
+      }
+      let rowVariance = Math.sqrt(rowVarianceSum / h);
+      const alignmentIndex = meanRowEdges > 0 ? (rowVariance / meanRowEdges) : 0;
+
+      metricEdges.innerText = edgeEnergyScore.toFixed(4);
+      metricEntropy.innerText = normalizedEntropy.toFixed(4);
+      metricAlignment.innerText = alignmentIndex.toFixed(4);
+
+      let textZ = (edgeEnergyScore - 0.08) * 15.0 + (alignmentIndex - 0.85) * 8.0;
+      let simpleZ = (0.42 - normalizedEntropy) * 12.0;
+      let photoZ = (normalizedEntropy - 0.40) * 10.0 + (0.80 - alignmentIndex) * 6.0 - (edgeEnergyScore - 0.05) * 5.0;
+
+      let expText = Math.exp(textZ), expSimple = Math.exp(simpleZ), expPhoto = Math.exp(photoZ);
+      let sumExp = expText + expSimple + expPhoto;
+
+      let pText = Math.round((expText / sumExp) * 100);
+      let pSimple = Math.round((expSimple / sumExp) * 100);
+      let pPhoto = 100 - pText - pSimple;
+
+      probTextVal.innerText = `${pText}%`; probTextFill.style.width = `${pText}%`;
+      probSimpleVal.innerText = `${pSimple}%`; probSimpleFill.style.width = `${pSimple}%`;
+      probPhotoVal.innerText = `${pPhoto}%`; probPhotoFill.style.width = `${pPhoto}%`;
+
+      [probTextFill, probSimpleFill, probPhotoFill].forEach(el => el.classList.remove('winner'));
+      if (pText >= pSimple && pText >= pPhoto) probTextFill.classList.add('winner');
+      else if (pSimple >= pText && pSimple >= pPhoto) probSimpleFill.classList.add('winner');
+      else probPhotoFill.classList.add('winner');
+
+      return { pText, pSimple, pPhoto };
+    }
+
+    function computeEdgeRetentionScore(refPixels, compPixels, w, h) {
+      let refEdgeSum = 0, edgeErrorSum = 0;
+      for (let y = 0; y < h - 1; y += 2) {
+        for (let x = 0; x < w - 1; x += 2) {
+          let idx = (y * w + x) * 4;
+          let lum1 = 0.299 * refPixels[idx] + 0.587 * refPixels[idx+1] + 0.114 * refPixels[idx+2];
+          let idxX = (y * w + (x + 1)) * 4;
+          let lumX = 0.299 * refPixels[idxX] + 0.587 * refPixels[idxX+1] + 0.114 * refPixels[idxX+2];
+          let refGrad = Math.abs(lum1 - lumX);
+
+          if (refGrad > 25) {
+            refEdgeSum += refGrad;
+            let compLum1 = 0.299 * compPixels[idx] + 0.587 * compPixels[idx+1] + 0.114 * compPixels[idx+2];
+            let compLumX = 0.299 * compPixels[idxX] + 0.587 * compPixels[idxX+1] + 0.114 * compPixels[idxX+2];
+            let compGrad = Math.abs(compLum1 - compLumX);
+            edgeErrorSum += Math.abs(refGrad - compGrad);
+          }
+        }
+      }
+      return refEdgeSum === 0 ? 1.0 : Math.max(0, 1.0 - (edgeErrorSum / refEdgeSum));
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.src = src;
+      });
+    }
+
+    async function analyzeImage() {
+      const apiKey = document.getElementById('api-key').value.trim();
+      const prompt = document.getElementById('prompt').value.trim();
+      const responseContainer = document.getElementById('response-container');
+      const submitBtn = document.getElementById('submit-btn');
+
+      if (!apiKey) return alert("Please enter your Gemini API Key.");
+      if (!processedBase64) return alert("Please upload an image file first.");
+
+      submitBtn.disabled = true;
+      submitBtn.innerText = "Analyzing...";
+      responseContainer.className = "";
+      responseContainer.innerText = "Sending optimized payload to Gemini...";
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+      const payload = {
+        contents: [
+          {
+            parts: [
+              { text: prompt || "Describe this image in detail." },
+              {
+                inline_data: {
+                  mime_type: "image/jpeg",
+                  data: processedBase64
+                }
+              }
+            ]
+          }
+        ]
+      };
+
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message || `HTTP Error ${response.status}`);
+
+        const generatedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        responseContainer.innerText = generatedText || "No response received.";
+      } catch (err) {
+        responseContainer.className = "error";
+        responseContainer.innerText = `Error: ${err.message}`;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Compress & Analyze";
+      }
+    }
+  </script>
+</body>
+</html>
